@@ -55,7 +55,7 @@ export function mapUser(params: {
 }): string {
   return `Lecture: ${params.title}
 Primary language: ${params.language}
-Window: ${formatClock(params.windowStart)} to ${formatClock(params.windowEnd)}
+Window: ${formatClock(params.windowStart)} to ${formatClock(params.windowEnd)} (${params.windowStart}–${params.windowEnd} seconds)
 
 Transcript:
 ${params.transcript}`;
@@ -67,14 +67,17 @@ You receive a list of timestamped topics extracted from one YouTube lecture and 
 ${JSON_RULES}
 Shape: {"level":"Beginner"|"Intermediate"|"Advanced","modules":[{"title":string,"summary":string,"start":number,"end":number,"lessons":[{"title":string,"summary":string,"start":number,"end":number}]}]}
 Rules for the structure:
-- 3 to 8 modules, each with 2 to 4 lessons. Lessons are 4 to 20 minutes of video.
+- Modules scale with the lecture: roughly one module per 45–75 minutes of a long video (a short video gets one or two). Do not pack a whole lecture into a fixed handful of modules.
+- Keep each module at least ~20 minutes long (except a brief tail at the very end): only a module that long can carry four five-minute lessons. Merge adjacent thin topics instead of shipping a small module.
+- Every module has at least 4 lessons — a module too brief to fit four is the only exception. Lessons are 5 to 20 minutes of video, so a longer module carries more lessons rather than longer ones.
 - The outline must cover the WHOLE video: the first module starts at second 0, the last module ends at the "Length" given in the prompt, and every module ends where the next one begins.
 - A long lecture needs more modules, not fewer. Spread the timestamped topics across the full runtime instead of describing only the opening.
-- If the description lists chapters, use them as the spine: every chapter belongs to a module.
+- Chapters (when the prompt lists them) are a hint, not a mandate: follow a chapter boundary where the timestamped topics agree, split or merge chapters where the transcript shows a better boundary. Every chapter lands inside some module — never one module per chapter by reflex.
 - Module and lesson ranges must tile the video in order and must not overlap.
 - A module title describes a skill ("Functions and scope"), not a timestamp.
-- Keep the module count low enough that the course is finishable; merge thin topics.
-- Lessons must line up with where the content actually appears in the timestamped topics.`;
+- Merge thin topics into a neighbouring lesson instead of padding a module with one-minute lessons.
+- Lessons must line up with where the content actually appears in the timestamped topics.
+- The whole outline is ONE JSON answer capped near 16 000 tokens: keep titles to 8 words or fewer, module summaries to 12 words or fewer, lesson summaries to 6 words or fewer. Prose beyond that truncates the answer and ruins the build.`;
 }
 
 export function outlineUser(params: {
@@ -83,6 +86,7 @@ export function outlineUser(params: {
   language: string;
   duration: number;
   description: string;
+  chapters: { start: number; title: string }[];
   topics: { title: string; start: number; end: number; points: string[] }[];
 }): string {
   return `Lecture: ${params.title}
@@ -93,6 +97,13 @@ Language: ${params.language}
 Description:
 ${params.description || "(no description)"}
 
+Chapters (from the description):
+${
+  params.chapters.length > 0
+    ? params.chapters.map((chapter) => `- ${formatClock(chapter.start)} ${chapter.title}`).join("\n")
+    : "(none listed)"
+}
+
 Timestamped topics:
 ${params.topics
   .map(
@@ -101,7 +112,7 @@ ${params.topics
   )
   .join("\n")}
 
-Build the course over the full ${formatClock(params.duration)}. The last module must end at ${params.duration} seconds, not where the topics happen to stop.`;
+Build the course over the full ${formatClock(params.duration)}. The last module must end at ${params.duration} seconds, not where the topics happen to stop. The chapters are a hint — you decide the final module and lesson boundaries from the timestamped topics. Stay terse: a lesson summary of at most 6 words.`;
 }
 
 /**
@@ -182,6 +193,8 @@ Notes are the study material, so they carry most of the value:
 Assessment rules:
 - Follow the plan exactly: one exercise per planned check, in the planned order, using the planned form and focus. mcq go in "questions", the short check in "shortAnswer", code checks in "codeExercises".
 - If the plan has no short check, "shortAnswer" is null. If it has no code check, "codeExercises" is [].
+- Ground every exercise in this section's own notes: the ideas, worked examples and edge cases those notes cover, so it belongs unmistakably to this section and reaches nothing beyond it.
+- Keep it indirect: ask the student to apply, predict, trace or debug those ideas rather than repeat the notes' wording, definition or example back.
 - mcq: four plausible options, exactly one correct "answer" index, a "misconception" naming the belief behind the most likely wrong pick, an "explanation" for after they answer.
 - short: 3 to 5 keywords any good answer would contain, and a model answer of 2 to 4 sentences.
 - code: a runnable "starterCode" stub with a TODO, a complete correct "solution", a one-sentence "hint" and an "explanation" of what it teaches. Under 20 lines, directly from this lesson.
@@ -275,6 +288,50 @@ ${exercise.solution ?? "(none)"}
 Student code:
 ${exercise.submitted || "(empty)"}`;
   })
+  .join("\n\n")}`;
+}
+
+/**
+ * The chapter-end exam (see lib/locks.ts). Written the first time a student
+ * opens the exam and cached in chapter_quizzes, so every retake asks the same
+ * paper. Available whether or not rigorous study mode is on; only rigorous
+ * mode lets a cleared run gate the next chapter.
+ */
+export function chapterQuizSystem(): string {
+  return `You write the end-of-chapter exam for a coding course built from a YouTube lecture.
+You receive one chapter: its title and the notes of every section it contains.
+${JSON_RULES}
+Shape: {"questions":[
+  {"kind":"mcq","prompt":string,"options":string[],"answer":number,"explanation":string},
+  {"kind":"short","prompt":string,"answer":string,"keywords":string[],"explanation":string},
+  {"kind":"code","prompt":string,"language":string,"solution":string,"explanation":string}]}
+Exam rules:
+- Exactly 5 questions, ordered as the material is taught. Every question carries a "kind": "mcq", "short" or "code".
+- Exactly one question is "short": a written answer the student types. Give an "answer" model of 2 to 4 sentences and 3 to 5 "keywords" any good answer would contain.
+- At most one question is "code": include it only when the chapter's notes show runnable code, syntax or commands the student could actually write. Give the course "language", a complete correct "solution" under 20 lines, and the task in "prompt".
+- All remaining questions are "mcq": four options each, exactly one "answer" index. Options are parallel (never "all of the above"). With a code question that is 3 mcq; without one, 4 mcq.
+- Test this chapter only: the mechanisms it explains, the syntax or commands it shows, when to use what, and the edge cases its notes call out. Nothing from other chapters, nothing the notes never taught.
+- Make the wrong options plausible misconceptions a student of these notes would actually hold.
+- "explanation" is 1 to 3 sentences shown after grading: why the answer is right and why the pick or attempt is wrong.
+- Every question must be answerable from the notes alone.`;
+}
+
+export function chapterQuizUser(params: {
+  courseTitle: string;
+  language: string;
+  chapterTitle: string;
+  sections: { title: string; summary: string; notes: string }[];
+}): string {
+  return `Course: ${params.courseTitle}
+Course language: ${params.language}
+Chapter: ${params.chapterTitle}
+
+Sections in this chapter:
+${params.sections.map((section) => `- ${section.title}: ${section.summary || "(no outline note)"}`).join("\n")}
+
+Notes:
+${params.sections
+  .map((section) => `--- ${section.title}\n${section.notes || "(no notes yet)"}`)
   .join("\n\n")}`;
 }
 

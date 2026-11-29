@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { AuthForm } from "@/components/auth/auth-form";
+import { AuthDisabled } from "@/components/auth/auth-disabled";
+import { SignUpForm } from "@/components/auth/signup-form";
 import { Brand } from "@/components/brand";
-import { SetupNotice } from "@/components/setup-notice";
-import { isSupabaseConfigured } from "@/lib/env";
+import { AUTH_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = { title: "Create an account" };
 export const instant = false;
@@ -15,32 +15,26 @@ function safeNext(value: string | string[] | undefined): string {
 }
 
 export default async function SignUpPage({ searchParams }: PageProps<"/signup">) {
+  if (!AUTH_ENABLED) return <AuthDisabled title="Create an account" />;
+
   const params = await searchParams;
   const next = safeNext(params.next);
 
-  if (!isSupabaseConfigured()) {
-    return (
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-16">
-        <SetupNotice />
-      </main>
-    );
-  }
-
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-14">
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+      <div className="rounded-[14px] border border-border bg-card p-6 sm:p-8">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <Brand />
           <div>
             <h1 className="text-[1.25rem] font-semibold tracking-tight">Create your account</h1>
             <p className="mt-1 text-[0.82rem] text-muted-foreground">
-              Paste a coding or computer-science lecture, get notes and coding exercises, and
-              keep every mark.
+              A display name, a password and a security question — everything stays on this
+              machine.
             </p>
           </div>
         </div>
 
-        <AuthForm mode="signup" next={next} />
+        <SignUpForm next={next} />
       </div>
     </main>
   );

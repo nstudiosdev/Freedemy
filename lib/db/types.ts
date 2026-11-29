@@ -1,4 +1,4 @@
-/** Row shapes for the tables in supabase/schema.sql. */
+/** Row shapes for the tables in schema.sqlite.sql. */
 
 export type CourseRow = {
   id: string;
@@ -15,6 +15,7 @@ export type CourseRow = {
   status: "queued" | "fetching" | "outlining" | "writing" | "ready" | "failed";
   stage: string;
   error: string | null;
+  rigorous: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -22,6 +23,8 @@ export type CourseRow = {
 export type ModuleRow = {
   id: string;
   course_id: string;
+  /** Playlist video this chapter belongs to; null on single-video courses. */
+  course_video_id: string | null;
   position: number;
   title: string;
   summary: string;
@@ -33,6 +36,8 @@ export type LessonRow = {
   id: string;
   course_id: string;
   module_id: string;
+  /** Playlist video this section plays in; null on single-video courses. */
+  course_video_id: string | null;
   position: number;
   title: string;
   summary: string;

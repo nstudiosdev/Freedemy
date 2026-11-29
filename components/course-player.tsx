@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Loader2, Radio } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -75,6 +75,10 @@ export function CoursePlayer({
     return () => {
       disposed = true;
       playerRef.current = null;
+      // The section-follow effect below keys off `ready`; without flipping it
+      // back the new player's onReady is a no-op state-wise and the selected
+      // section's seek never runs — a cross-video jump would sit at 0:00.
+      setReady(false);
       try {
         player?.destroy();
       } catch {
@@ -103,23 +107,59 @@ export function CoursePlayer({
     setStarted(true);
   }, [ready, lesson.id, lesson.start, playerRef]);
 
-  // Stop at the end of the section instead of letting the video run on.
+  // Hold the section boundary: stop — or advance — when playback reaches the
+  // section's end, so the section on screen always matches the video.
   useEffect(() => {
     if (!ready) return;
 
+    // A fresh effect means the auto-advance rules may have changed (e.g. a
+    // rigorous assignment passed while we sat paused at the boundary), so the
+    // boundary counts as unhandled again.
+    finishedRef.current = false;
+
     const interval = window.setInterval(() => {
       const player = playerRef.current;
-      if (!player || finishedRef.current) return;
+      if (!player) return;
 
+      const state = player.getPlayerState();
+      // The clip's last frame can land a fraction before lesson.end (duration
+      // metadata rounds up), so an ENDED player counts as past the boundary —
+      // otherwise the final section of every video would never advance.
+      const ended = state === 0; // YT.PlayerState.ENDED
+      const playing = state === 1; // YT.PlayerState.PLAYING
       const current = player.getCurrentTime();
-      if (current >= lesson.end - 0.25) {
-        finishedRef.current = true;
-        player.pauseVideo();
 
-        if (autoPlayNext && hasNext) {
-          onNext();
-        }
+      if (!ended && current < lesson.end - 0.25) {
+        finishedRef.current = false; // back inside the section: re-arm
+        return;
       }
+
+      if (autoPlayNext) {
+        if (finishedRef.current) return; // the boundary is already handled
+        finishedRef.current = true;
+        if (!ended) player.pauseVideo();
+        // Hand the boundary to the workspace: it advances into an open
+        // section, swaps in the next section's lock screen when rigorous
+        // mode has it sealed, opens the chapter exam when that is the way
+        // through, and does nothing at the end of the course.
+        onNext();
+        return;
+      }
+
+      // Auto-play off and the student resumed past a boundary we stopped
+      // them at: follow the video into the next section instead of letting
+      // it run on with the section UI left behind. Re-arm first so a tick
+      // that lands before the re-render can never advance twice.
+      if (!autoPlayNext && finishedRef.current && playing && hasNext) {
+        finishedRef.current = false;
+        onNext();
+        return;
+      }
+
+      // Nothing to advance into (auto-play off, last section, or the next
+      // section sealed): hold the boundary — resuming must not desync.
+      if (!ended) player.pauseVideo();
+      finishedRef.current = true;
     }, 250);
 
     return () => window.clearInterval(interval);
@@ -134,27 +174,37 @@ export function CoursePlayer({
   }, [lesson.start, playerRef]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+    <div className="overflow-hidden rounded-[10px] border border-border bg-card">
       <div className="relative aspect-video w-full bg-neutral-950">
         <div ref={containerRef} className="absolute inset-0 size-full [&>iframe]:size-full" />
         {!started && (
           <button
             type="button"
             onClick={seekToStart}
-            className="group absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-neutral-950/85 via-neutral-950/40 to-neutral-950/10 text-white transition-colors hover:from-neutral-950/90"
+            className="group absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 text-white transition-colors hover:bg-black/80"
             aria-label={`Play section · ${formatClock(lesson.start)} — ${lesson.title}`}
           >
-            <span className="grid size-14 place-items-center rounded-full bg-white/95 text-neutral-950 shadow-lg transition-transform group-hover:scale-105">
-              {ready ? (
-                <svg viewBox="0 0 24 24" className="ml-0.5 size-6" fill="currentColor">
-                  <path d="M8 5v14l11-7L8 5Z" />
-                </svg>
-              ) : (
-                <Loader2 className="size-6 animate-spin" />
-              )}
-            </span>
-            <span className="text-sm font-medium text-white/90">
-              Play section · {formatClock(lesson.start)}
+            {/* The video frame is dark in both themes (bg-neutral-950), so the
+                wall uses the brand green at full strength rather than
+                var(--primary), which goes near-black in the paper theme.
+
+                The wall runs straight down rather than on a diagonal: a key
+                needs a depth to travel into. Hover sinks it a third of the way,
+                a press sinks it flush and the wall collapses to nothing — the
+                whole control moves as one so the label never slips. */}
+            <span className="flex flex-col items-center gap-3 transition-all duration-150 ease-out group-hover:translate-y-[2px] group-active:translate-y-[6px] motion-reduce:transition-none">
+              <span className="grid size-14 place-items-center rounded-full border border-neutral-950 bg-white text-neutral-950 shadow-[0_6px_0_0_#b6f36a] transition-all duration-150 ease-out group-hover:shadow-[0_4px_0_0_#b6f36a] group-active:shadow-[0_0_0_0_#b6f36a] motion-reduce:transition-none">
+                {ready ? (
+                  <svg viewBox="0 0 24 24" className="ml-0.5 size-6" fill="currentColor">
+                    <path d="M8 5v14l11-7L8 5Z" />
+                  </svg>
+                ) : (
+                  <Loader2 className="size-6 animate-spin" />
+                )}
+              </span>
+              <span className="text-sm font-medium text-white/90">
+                Play section · {formatClock(lesson.start)}
+              </span>
             </span>
           </button>
         )}
@@ -213,7 +263,6 @@ export function CoursePlayer({
         </label>
 
         <div className="ml-auto hidden items-center gap-1.5 rounded-md bg-muted/60 px-2.5 py-1 text-[0.72rem] text-muted-foreground tabular-nums sm:flex">
-          <Radio className="size-3 text-primary" />
           Section plays {formatClock(lesson.start)} – {formatClock(lesson.end)}
         </div>
       </div>

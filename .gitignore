@@ -34,6 +34,14 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local database + session secret (created automatically by setup/run)
+/data/
+
+# local-only captures and tooling state
+/.screenshots/
+/.impeccable/
+/.freebuff/
+
 # vercel
 .vercel
 
@@ -41,14 +49,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# audit artifacts
-/audit/*.json.gz
-/audit/lighthouse*
-/audit/shots
+# local logs
 .dev.log
 .tmp-dev.log
-chats-previous.md
-prev-chat.md
-current-chats.json
-fix-project-package-run-errors.json
-thread-*.md

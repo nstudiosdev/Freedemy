@@ -12,11 +12,22 @@ export type TranscriptCue = {
   text: string;
 };
 
+/** One "0:00 Title" line from the video description's chapter list. */
+export type Chapter = {
+  start: number;
+  title: string;
+};
+
 export type Lecture = {
   videoId: string;
   title: string;
   channel: string;
   description: string;
+  /**
+   * Chapter markers parsed from the *full* description, before the 4 000-char
+   * slice above. The outline treats them as a hint — see `outlineSystem`.
+   */
+  chapters: Chapter[];
   durationSeconds: number;
   cues: TranscriptCue[];
 };
@@ -24,7 +35,7 @@ export type Lecture = {
 export class TranscriptError extends Error {
   constructor(
     message: string,
-    readonly code: "no-captions" | "unavailable" | "network" | "tooling",
+    readonly code: "no-captions" | "rate-limited" | "unavailable" | "network" | "tooling",
   ) {
     super(message);
     this.name = "TranscriptError";
@@ -36,6 +47,8 @@ const execFileAsync = promisify(execFile);
 const YTDLP = process.env.YTDLP_PATH?.trim() || "yt-dlp";
 const YTDLP_COOKIES = process.env.YTDLP_COOKIES?.trim();
 const YTDLP_PROXY = process.env.YTDLP_PROXY?.trim();
+
+export { YTDLP, YTDLP_COOKIES, YTDLP_PROXY };
 
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
@@ -100,6 +113,51 @@ function isMissingBinary(error: unknown): boolean {
  * (or YTDLP_PATH). Returns null when the binary is not installed so the caller
  * can try the direct caption endpoint instead.
  */
+/**
+ * Matches `0:00 Title`, `1:02:03 Title`, optionally bulleted or dash-separated.
+ * The timestamp must be followed by whitespace or a separator, never digits.
+ */
+const CHAPTER_LINE =
+  /^\s*(?:[•‣◦·*\-–—>]+\s*)?(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)(?:\s*[-–—·|]\s*|\s+)(\S.*)$/;
+
+/**
+ * Pulls the chapter list YouTube writes into the description. Conservative on
+ * purpose: chapters must open near the start of the video and rise strictly,
+ * and only the first contiguous run counts — a prose timestamp ("we cover
+ * this at 10:30") or a duplicate line ends the scan instead of becoming a
+ * boundary the outline might trust.
+ */
+export function parseChapters(description: string): Chapter[] {
+  if (!description) return [];
+
+  const found: Chapter[] = [];
+  for (const line of description.split(/\r?\n/)) {
+    const match = CHAPTER_LINE.exec(line);
+    if (!match) {
+      if (found.length > 0) break;
+      continue;
+    }
+
+    const minutes = Number(match[2]);
+    const hours = match[1] ? Number(match[1]) : 0;
+    if (minutes > 59) continue;
+
+    const start = hours * 3600 + minutes * 60 + Number(match[3]);
+    if (found.length === 0) {
+      // Real chapter lists start at 0:00; anything later is prose.
+      if (start > 60) continue;
+    } else if (start <= found[found.length - 1].start) {
+      break;
+    }
+
+    const title = match[4].replace(/\s+/g, " ").trim().slice(0, 160);
+    if (!title) continue;
+    found.push({ start, title });
+  }
+
+  return found.length >= 3 ? found.slice(0, 100) : [];
+}
+
 async function loadWithYtDlp(videoId: string): Promise<Lecture | null> {
   const dir = await mkdtemp(join(tmpdir(), "freedemy-"));
 
@@ -133,9 +191,13 @@ async function loadWithYtDlp(videoId: string): Promise<Lecture | null> {
             // Ask for exactly one track. Every extra subtitle request counts
             // against YouTube's timedtext rate limit, and asking for several
             // languages (or translated variants) is the usual way to earn a
-            // 429. "en" is the original English auto/manual track.
+            // 429. Plain "en" is too strict: some channels (e.g. NPTEL) only
+            // publish regional tracks like "en-IN-…", which then read as
+            // "no English captions". "en.*" covers regional originals while
+            // the lookahead drops translated duplicates like "en-en-IN-…"
+            // (a second track per video = a second timedtext request).
             "--sub-langs",
-            "en",
+            "en(?!-en).*",
             "--sub-format",
             "json3",
             "--write-info-json",
@@ -176,13 +238,14 @@ async function loadWithYtDlp(videoId: string): Promise<Lecture | null> {
     }
 
     if (!subtitleFile) {
+      const throttled = /429|too many requests/i.test(stderr);
       throw new TranscriptError(
-        /429|too many requests/i.test(stderr)
+        throttled
           ? "YouTube is rate-limiting caption downloads from this machine. Wait a few minutes, then try again."
           : /sign in to confirm|captcha/i.test(stderr)
             ? "YouTube asked this machine to prove it is not a bot, so the captions could not be downloaded. Try again later."
             : `This video has no English captions that yt-dlp could download.${stderr ? ` (${stderr.split("\n").filter(Boolean).at(-1)?.slice(0, 200)})` : ""}`,
-        "no-captions",
+        throttled ? "rate-limited" : "no-captions",
       );
     }
 
@@ -197,11 +260,14 @@ async function loadWithYtDlp(videoId: string): Promise<Lecture | null> {
       info = { ...fallback, ...info };
     }
 
+    const description = info.description ?? "";
+
     return {
       videoId,
       title: info.title ?? "Untitled lecture",
       channel: info.uploader ?? info.channel ?? "YouTube",
-      description: (info.description ?? "").slice(0, 4_000),
+      description: description.slice(0, 4_000),
+      chapters: parseChapters(description),
       durationSeconds:
         Number(info.duration ?? 0) || (cues.at(-1)?.start ? cues.at(-1)!.start + 30 : 0),
       cues,
@@ -341,11 +407,14 @@ async function loadFromCaptionEndpoint(videoId: string): Promise<Lecture> {
     );
   }
 
+  const description = player.videoDetails?.shortDescription ?? "";
+
   return {
     videoId,
     title: player.videoDetails?.title ?? "Untitled lecture",
     channel: player.videoDetails?.author ?? "YouTube",
-    description: (player.videoDetails?.shortDescription ?? "").slice(0, 4_000),
+    description: description.slice(0, 4_000),
+    chapters: parseChapters(description),
     durationSeconds: Number(player.videoDetails?.lengthSeconds ?? 0) || 0,
     cues,
   };
@@ -376,13 +445,22 @@ export async function loadLecture(videoId: string): Promise<Lecture> {
   }
 }
 
-/** Compact timecoded transcript, one line per cue. */
+/**
+ * Compact timecoded transcript, one line per cue.
+ *
+ * The clock must be `[h:mm:ss]`, the format every other prompt uses. The old
+ * `[totalMinutes:SS]` form made the model misread deep timestamps on long
+ * lectures — a cue at 60 h printed as `[3600:00]` came back as `start: 3600`,
+ * so segments landed hours away from their window and the course silently
+ * lost the tail of the video.
+ */
 export function transcriptLines(cues: TranscriptCue[]): string {
   return cues
     .map((cue) => {
-      const minutes = Math.floor(cue.start / 60);
+      const hours = Math.floor(cue.start / 3600);
+      const minutes = Math.floor((cue.start % 3600) / 60);
       const seconds = cue.start % 60;
-      return `[${minutes}:${String(seconds).padStart(2, "0")}] ${cue.text}`;
+      return `[${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}] ${cue.text}`;
     })
     .join("\n");
 }

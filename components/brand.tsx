@@ -17,27 +17,26 @@ export function BrandMark({ className }: { className?: string }) {
       height={32}
       priority
       aria-hidden
-      className={cn("size-8 shrink-0", className)}
+      className={cn("size-6 shrink-0", className)}
     />
   );
 }
 
+/**
+ * The wordmark is a printed block: a hairline edge in the strong colour sitting
+ * on a hard green cut-out. No radius, no blur — the same block language as the
+ * prompt box below it.
+ */
 export function Brand({ className, href = "/" }: { className?: string; href?: string }) {
   return (
     <Link
       href={href}
       className={cn(
-        "group flex items-center gap-2 rounded-lg transition-transform hover:scale-[1.02] sm:gap-2.5",
+        "hard-shadow-primary inline-flex min-h-11 items-center border border-strong/80 px-3 leading-none font-bold whitespace-nowrap text-strong transition-colors hover:border-primary hover:text-primary",
         className,
       )}
     >
-      <div className="relative size-8 shrink-0">
-        <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-[#2753ff] to-[#7c3aed] opacity-0 blur-sm transition-opacity duration-300 group-hover:opacity-70" />
-        <BrandMark className="relative" />
-      </div>
-      <span className="text-base font-bold tracking-tight whitespace-nowrap bg-gradient-to-r from-foreground via-foreground to-foreground/80 group-hover:from-foreground group-hover:to-primary bg-clip-text transition-colors sm:text-[1.05rem]">
-        Freedemy
-      </span>
+      Freedemy
     </Link>
   );
 }

@@ -44,7 +44,7 @@ function ProgressIndicator({
   return (
     <ProgressPrimitive.Indicator
       data-slot="progress-indicator"
-      className={cn("h-full bg-gradient-to-r from-[#2753ff] via-[#6366f1] to-[#7c3aed] transition-all duration-300 shadow-[0_0_8px_rgba(39,83,255,0.5)]", className)}
+      className={cn("h-full bg-primary transition-all duration-300", className)}
       {...props}
     />
   )

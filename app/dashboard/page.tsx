@@ -2,13 +2,12 @@ import { GraduationCap, Plus } from "lucide-react";
 import { connection } from "next/server";
 import Link from "next/link";
 
-import { AuthNav } from "@/components/auth-nav";
 import { CourseCard } from "@/components/course-card";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { listCourseSummaries } from "@/lib/db/courses";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { userDb } from "@/lib/storage/server";
 
 export const metadata = {
   title: "Your dashboard",
@@ -18,20 +17,25 @@ export const instant = false;
 export default async function DashboardPage() {
   await connection();
   const user = await requireUser("/dashboard");
-  const supabase = await createSupabaseServerClient();
+  const db = await userDb();
 
   // Starter courses are seeded once at signup, never here: re-seeding on an
   // empty dashboard would resurrect courses the user deliberately deleted.
-  const entries = await listCourseSummaries(supabase, user.id);
+  const entries = await listCourseSummaries(db, user.id);
 
   return (
     <>
-      <SiteHeader right={<AuthNav user={user} />} />
+      <SiteHeader user={user} />
 
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-8 sm:px-8 lg:py-10">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[1.5rem] font-semibold tracking-tight">Your courses</h1>
+            <h1 className="text-[1.25rem] font-bold tracking-tight text-strong">
+              <span aria-hidden className="text-primary">
+                ›{" "}
+              </span>
+              your courses
+            </h1>
           </div>
           <Button className="h-10 gap-1.5" render={<Link href="/#paste" />} nativeButton={false}>
             <Plus className="size-4" />
@@ -43,13 +47,14 @@ export default async function DashboardPage() {
           <EmptyCourses />
         ) : (
           <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {entries.map((entry) => (
+            {entries.map((entry, index) => (
               <CourseCard
                 key={entry.course.slug}
                 course={entry.course}
                 grades={entry.grades}
                 progress={entry.progress}
                 projectPassed={entry.projectPassed}
+                priority={index < 3}
               />
             ))}
           </div>
@@ -61,12 +66,12 @@ export default async function DashboardPage() {
 
 function EmptyCourses() {
   return (
-    <div className="mt-8 flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border bg-card/60 px-6 py-16 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-accent text-accent-foreground">
+    <div className="mt-8 flex flex-col items-center justify-center gap-4 rounded-[10px] border border-dashed border-border bg-card/60 px-6 py-16 text-center">
+      <span className="grid size-12 place-items-center rounded-[6px] bg-accent text-accent-foreground">
         <GraduationCap className="size-6" />
       </span>
       <div>
-        <h2 className="text-[1.05rem] font-semibold tracking-tight">No courses yet</h2>
+        <h2 className="text-[1.05rem] font-bold tracking-tight text-strong">No courses yet</h2>
         <p className="mx-auto mt-1 max-w-sm text-[0.85rem] leading-relaxed text-muted-foreground">
           Paste a YouTube lecture on coding or computer science and the tutor will build sections,
           notes and coding exercises from its transcript.

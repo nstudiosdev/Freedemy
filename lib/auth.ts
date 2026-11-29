@@ -1,9 +1,12 @@
 import "server-only";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { isSupabaseConfigured } from "@/lib/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SESSION_COOKIE, verifySession } from "@/lib/auth/crypto";
+import { AUTH_ENABLED } from "@/lib/features";
+import { LOCAL_USER_NAME, localUserId } from "@/lib/local-user";
+import { adminDb } from "@/lib/storage";
 
 export type CurrentUser = {
   id: string;
@@ -12,47 +15,36 @@ export type CurrentUser = {
 };
 
 /**
- * Resolves the signed-in user from the auth cookie. `getUser()` verifies the
- * token with Supabase instead of trusting the cookie contents.
+ * Resolves the signed-in user from the session cookie. The cookie is
+ * HMAC-verified (see `lib/auth/crypto.ts`) and the account must still exist
+ * in the local `users` table — a forged or stale cookie resolves to null.
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
-  if (!isSupabaseConfigured()) return null;
+  // Accounts are off: every request resolves to the fixed local account, so
+  // no cookie is read or written anywhere in the app.
+  if (!AUTH_ENABLED) {
+    return { id: await localUserId(), email: null, name: LOCAL_USER_NAME };
+  }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const store = await cookies();
+  const userId = verifySession(store.get(SESSION_COOKIE)?.value);
+  if (!userId) return null;
 
-  if (!user) return null;
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name")
-    .eq("id", user.id)
+  const { data } = await adminDb()
+    .from("users")
+    .select("id, display_name")
+    .eq("id", userId)
     .maybeSingle();
+  if (!data) return null;
 
-  const name =
-    (profile?.full_name as string | null) ||
-    (user.user_metadata?.full_name as string | undefined) ||
-    user.email?.split("@")[0] ||
-    "Student";
-
-  return { id: user.id, email: user.email ?? null, name };
+  return { id: data.id, email: null, name: data.display_name };
 }
 
 /** Use in pages and server actions that must not render for anonymous users. */
 export async function requireUser(nextPath?: string): Promise<CurrentUser> {
-  if (!isSupabaseConfigured()) {
-    redirect("/setup");
-  }
-
   const user = await getCurrentUser();
   if (!user) {
     redirect(nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login");
   }
   return user;
-}
-
-export function displayName(name: string): string {
-  return name.trim().split(/\s+/)[0] || name;
 }

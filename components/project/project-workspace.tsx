@@ -2,7 +2,6 @@
 
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   CircleDashed,
   Loader2,
@@ -11,15 +10,15 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import Link from "next/link";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 
+import { BackLink } from "@/components/back-button";
+import { CodeEditor } from "@/components/code-editor";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
 import { createProjectAction, submitProjectAction } from "@/lib/actions/projects";
 import type { CourseProject, ProjectLookup, ProjectReview } from "@/lib/db/projects";
 import type { ExerciseError } from "@/lib/types";
@@ -112,24 +111,14 @@ export function ProjectWorkspace({
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mb-6 h-8 gap-2 rounded-lg border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-all hover:border-primary/50 hover:bg-accent/40 hover:text-primary"
-          render={<Link href={`/course/${courseSlug}`} />}
-          nativeButton={false}
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>Back to the course</span>
-        </Button>
+        <BackLink href={`/course/${courseSlug}`} className="mb-6">
+          Back to the course
+        </BackLink>
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[0.68rem] font-semibold tracking-[0.12em] text-primary uppercase">
-              Final project
-            </p>
-            <h1 className="mt-1 text-[1.35rem] font-semibold tracking-tight">
-              {project?.title ?? "Build something with the whole course"}
+            <h1 className="text-[1.35rem] font-semibold tracking-tight">
+              {project?.title ?? "Test yourself"}
             </h1>
             <p className="mt-1 text-[0.8rem] text-muted-foreground">
               {courseTitle}
@@ -156,7 +145,7 @@ export function ProjectWorkspace({
       {passed && (
         <div className="animate-rise rounded-xl border border-success/40 bg-success-soft p-4">
           <div className="flex items-start gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-success-ink text-white">
+            <span className="grid size-9 shrink-0 place-items-center rounded-[4px] bg-success text-primary-foreground">
               <Trophy className="size-4.5" />
             </span>
             <div className="min-w-0">
@@ -180,37 +169,68 @@ export function ProjectWorkspace({
         </div>
       )}
 
+      {/* The same panel grammar as the course tabs: identity on top, the
+          detail under a hairline, the action in its own band. It used to be one
+          dashed box holding a four-line paragraph and a button, which read as a
+          placeholder for something that had failed to load — this is an
+          invitation to build, so it is a solid pane like every other one. */}
       {!project && lookup.status !== "setup" && (
-        <div className="rounded-xl border border-dashed border-border bg-card/60 p-6">
-          <div className="flex items-start gap-3">
-            <Sparkles className="mt-0.5 size-4.5 shrink-0 text-primary" />
-            <div>
-              <h2 className="text-[0.95rem] font-semibold tracking-tight">
-                One project, built from this course
-              </h2>
-              <p className="mt-1 max-w-prose text-[0.84rem] leading-relaxed text-muted-foreground">
-                The tutor writes a single brief from the sections you have studied: one program,
-                a short list of requirements, and a starter stub. Submit your code and it is
-                reviewed against that list — pass it and the course counts as complete.
+        <div className="@container overflow-hidden rounded-[10px] border border-border bg-card text-card-foreground">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 pb-3 sm:px-5">
+            <h2 className="m-0 flex items-center gap-2 text-base leading-snug font-semibold text-strong">
+              <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              Final Project
+            </h2>
+            {phase === "building" && (
+              <p className="m-0 flex items-center gap-1.5 text-[0.75rem] text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden="true" />
+                writing the brief…
               </p>
-              <Button
-                className="mt-4 h-10 gap-1.5"
-                disabled={phase === "building"}
-                onClick={build}
-              >
-                {phase === "building" ? (
-                  <>
-                    <Loader2 className="animate-spin" />
-                    Writing your project
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="size-4" />
-                    Build my project
-                  </>
-                )}
-              </Button>
-            </div>
+            )}
+          </div>
+
+          {/* Two columns once the panel is wide: the sentence on the left, the
+              brief's three parts listed down the right, which is the space the
+              full-width paragraph was leaving empty. They stack on a phone. */}
+          <div className="grid gap-5 border-t border-border px-4 py-4 sm:px-5 @2xl:grid-cols-2 @2xl:items-baseline">
+            <p className="m-0 max-w-[62ch] text-[0.92rem] leading-relaxed text-foreground">
+              The tutor writes one brief from the sections you&apos;ve studied, then reviews your
+              code against it. Pass and the course counts as complete.
+            </p>
+            <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[0.875rem] leading-relaxed text-foreground marker:text-primary">
+              <li>One program to build</li>
+              <li>A list of requirements to meet</li>
+              <li>A starter stub to fill in</li>
+            </ul>
+          </div>
+
+          <div className="border-t border-border px-4 py-3.5 sm:px-5">
+            <Button
+              className="btn-wave-host h-11 gap-2 px-4 text-[0.82rem]"
+              disabled={phase === "building"}
+              onClick={build}
+            >
+              {phase === "building" ? (
+                <>
+                  {/* The sparkle leaves the way the reference's plane does, with
+                      the contrail behind it, and the spinner arrives in its
+                      place — the build itself is the "sent" state here. */}
+                  <span className="relative grid size-4 shrink-0 place-items-center">
+                    <Sparkles className="btn-launch size-3.5" aria-hidden="true" />
+                    <Loader2
+                      className="btn-arrive absolute size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <WaveLabel text="Writing your project" />
+                </>
+              ) : (
+                <>
+                  <Sparkles className="btn-icon size-3.5" aria-hidden="true" />
+                  <WaveLabel text="Build my project" />
+                </>
+              )}
+            </Button>
           </div>
         </div>
       )}
@@ -273,20 +293,20 @@ export function ProjectWorkspace({
           <section className="rounded-xl border border-border bg-card p-5 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[0.85rem] font-semibold tracking-tight">Your code</h2>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[0.62rem] font-medium tracking-wide text-muted-foreground uppercase">
-                {project.language}
+              <span className="text-[0.62rem] font-medium tracking-wide text-muted-foreground uppercase">
+                [ {project.language} ]
               </span>
             </div>
 
-            <Textarea
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              disabled={phase === "reviewing"}
-              spellCheck={false}
-              rows={18}
-              aria-label="Your final project code"
-              className="mt-3 min-h-72 resize-y bg-background font-mono text-[0.8rem] leading-relaxed"
-            />
+            <div className="mt-3">
+              <CodeEditor
+                value={code}
+                onChange={setCode}
+                disabled={phase === "reviewing"}
+                ariaLabel="Your final project code"
+                language={project.language}
+              />
+            </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Button
@@ -333,7 +353,7 @@ export function ProjectWorkspace({
                   className={cn(
                     "rounded-full px-2.5 py-1 text-[0.7rem] font-semibold",
                     review.passed
-                      ? "bg-success-ink text-white"
+                      ? "bg-success text-primary-foreground"
                       : "bg-muted text-muted-foreground",
                   )}
                 >
@@ -379,6 +399,24 @@ export function ProjectWorkspace({
   );
 }
 
+/**
+ * The label split into single letters so they can be staggered. It stays real
+ * text — no aria-hidden — so the button's accessible name is unchanged, and the
+ * spaces are ordinary spaces kept visible by `white-space: pre` on each letter,
+ * so `textContent` and copy-paste still read as words.
+ */
+function WaveLabel({ text }: { text: string }) {
+  return (
+    <span className="btn-wave">
+      {[...text].map((character, index) => (
+        <span key={`${character}-${index}`} style={{ "--i": index } as CSSProperties}>
+          {character}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function SetupCard() {
   return (
     <div className="rounded-xl border border-warning/40 bg-warning-soft p-5">
@@ -387,10 +425,9 @@ function SetupCard() {
         One-time database setup
       </h2>
       <p className="mt-2 text-[0.82rem] leading-relaxed text-warning-ink/90">
-        Final projects need two tables that are not in your database yet. Open the Supabase SQL
-        editor, paste the <code className="rounded bg-warning/15 px-1 py-0.5">course_projects</code>{" "}
-        block from <code className="rounded bg-warning/15 px-1 py-0.5">supabase/schema.sql</code>
-        , run it once, then reload this page. Everything else on the site keeps working.
+        The database file is missing the final-project tables. Stop Freedemy and restart it so{" "}
+        <code className="rounded bg-warning/15 px-1 py-0.5">schema.sqlite.sql</code> is re-applied,
+        then reload this page. Everything else on the site keeps working.
       </p>
     </div>
   );

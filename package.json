@@ -2,32 +2,36 @@
   "name": "freedemy",
   "version": "0.1.0",
   "private": true,
+  "description": "Turn a YouTube coding lecture into a course with notes, graded exercises, a chapter exam, a tutor and a final project — running on your own machine.",
+  "engines": {
+    "node": ">=20.9"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "check": "npm run lint && npm run typecheck"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.118.0",
+    "better-sqlite3": "^13.1.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.1",
     "lucide-react": "^1.66.0",
     "mermaid": "^12.3.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "next-themes": "^0.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "resend": "^6.37.0",
     "shadcn": "^4.23.0",
     "sonner": "^2.0.8",
-    "tw-animate-css": "^1.4.0",
-    "yt-dlp-exec": "^1.0.2"
+    "tw-animate-css": "^1.4.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

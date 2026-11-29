@@ -1,0 +1,9 @@
+# Keep every text file LF in the repository, whatever the contributor's OS.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary

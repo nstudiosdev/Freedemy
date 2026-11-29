@@ -1,10 +1,7 @@
-import Link from "next/link";
-
-import { SignOutButton } from "@/components/sign-out-button";
-import { displayName, getCurrentUser, type CurrentUser } from "@/lib/auth";
-
-const linkClass =
-  "rounded-lg px-1.5 py-1.5 text-[0.8rem] font-medium text-muted-foreground transition-colors hover:text-foreground sm:px-2 sm:text-[0.85rem]";
+import { AccountControls } from "@/components/account-controls";
+import { getCurrentUser, type CurrentUser } from "@/lib/auth";
+import { AUTH_ENABLED } from "@/lib/features";
+import { settingsViewFor } from "@/lib/settings";
 
 type AuthNavProps = {
   /** Pass the page's already-resolved session to skip a second cookie lookup. */
@@ -12,35 +9,18 @@ type AuthNavProps = {
 };
 
 /**
- * Auth-aware header nav: visitors get Sign in / Sign up, signed-in students
- * get their name and Sign out. Server component — it reads the session cookie
- * on every render, so the header always matches the real session.
+ * Who you are, resolved on the server: the signed-in name, the settings popup
+ * and sign-out, or the two ways in for a visitor. Server component — it reads
+ * the session cookie on every render, so the header always matches the real
+ * session. The controls themselves live in `AccountControls` so the course
+ * workspace can render the same cluster from the client.
  */
 export async function AuthNav({ user: resolved }: AuthNavProps = {}) {
+  // Accounts are off: no sign-in, sign-up, name or sign-out in any header.
+  if (!AUTH_ENABLED) return null;
+
   const user = resolved === undefined ? await getCurrentUser() : resolved;
+  const settings = user ? await settingsViewFor(user.id) : null;
 
-  if (!user) {
-    return (
-      <>
-        <Link href="/login" className={linkClass}>
-          Sign in
-        </Link>
-        <Link
-          href="/signup"
-          className="rounded-lg bg-primary/10 px-2.5 py-1.5 text-[0.8rem] font-medium text-primary transition-colors hover:bg-primary/20 sm:px-3 sm:text-[0.85rem]"
-        >
-          Sign up
-        </Link>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <span className="hidden text-[0.8rem] text-muted-foreground sm:inline">
-        {displayName(user.name)}
-      </span>
-      <SignOutButton />
-    </>
-  );
+  return <AccountControls user={user} settings={settings} />;
 }

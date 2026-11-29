@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 export default function NotFound() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-5 px-6 py-24 text-center">
-      <BrandMark className="size-11 rounded-xl" />
+      <BrandMark className="size-11 rounded-[6px]" />
       <div>
-        <h1 className="text-[1.3rem] font-semibold tracking-tight">
+        <h1 className="text-[1.3rem] font-bold tracking-tight text-strong">
           We couldn&apos;t find that course
         </h1>
         <p className="mt-1.5 text-[0.88rem] leading-relaxed text-muted-foreground">

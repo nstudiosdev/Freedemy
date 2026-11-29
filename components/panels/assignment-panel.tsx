@@ -159,31 +159,31 @@ export function AssignmentPanel({
 
       <Link
         href={tutorHref}
-        className="group flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-accent/40 px-4 py-3 transition-colors hover:border-primary/50 hover:bg-accent/70"
+        className="group flex items-center justify-between gap-3 rounded-[10px] border border-accent/40 bg-accent-soft px-4 py-3 transition-colors hover:border-primary hover:bg-accent-soft/80"
       >
-        <span className="flex items-center gap-2 text-[0.82rem] font-medium text-accent-foreground">
+        <span className="flex items-center gap-2 text-[0.82rem] font-bold text-accent-ink">
           <MessageSquare className="size-4" />
           Stuck? Open the assignment tutor
         </span>
-        <span className="text-[0.72rem] text-muted-foreground group-hover:text-foreground">
+        <span className="text-[0.72rem] text-muted-foreground group-hover:text-strong">
           Ask about this section →
         </span>
       </Link>
 
       {graded && (
-        <div className="animate-rise rounded-xl border border-primary/20 bg-accent/50 p-4">
+        <div className="animate-rise rounded-[10px] border border-accent/40 bg-accent-soft p-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-[0.65rem] font-semibold tracking-[0.12em] text-accent-foreground/70 uppercase">
+              <p className="text-[0.65rem] font-bold tracking-[0.12em] text-accent-ink uppercase">
                 Your score
               </p>
-              <p className="mt-0.5 text-2xl font-semibold tabular-nums text-accent-foreground">
+              <p className="mt-0.5 text-2xl font-bold tabular-nums text-strong">
                 {graded.score}%
               </p>
             </div>
             <div className="flex-1">
               <Progress value={graded.score} />
-              <p className="mt-2 text-[0.72rem] text-accent-foreground/70">
+              <p className="mt-2 text-[0.72rem] text-accent-ink">
                 {graded.passed
                   ? "Saved to your progress — this section counts as complete."
                   : "Saved. You need 70% for this section to count as complete."}
@@ -191,7 +191,7 @@ export function AssignmentPanel({
             </div>
           </div>
           {graded.summary && (
-            <p className="mt-3 border-t border-primary/15 pt-2.5 text-[0.78rem] leading-relaxed text-accent-foreground/80">
+            <p className="mt-3 border-t border-accent/30 pt-2.5 text-[0.78rem] leading-relaxed text-accent-ink">
               {graded.summary}
             </p>
           )}
@@ -205,9 +205,9 @@ export function AssignmentPanel({
           const wrong = graded && feedback && !feedback.correct;
 
           return (
-            <li key={question.id} className="rounded-xl bg-card p-4 border border-border shadow-xs">
+            <li key={question.id} className="rounded-[10px] bg-card p-4 border border-border">
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-muted text-[0.68rem] font-semibold text-muted-foreground">
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-[3px] bg-muted text-[0.68rem] font-semibold text-muted-foreground">
                   {index + 1}
                 </span>
                 <p className="text-[0.9rem] leading-snug font-medium">{question.prompt}</p>
@@ -228,12 +228,12 @@ export function AssignmentPanel({
                         setChoices((current) => ({ ...current, [question.id]: optionIndex }))
                       }
                       className={cn(
-                        "flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-[0.85rem] transition-colors",
+                        "flex min-h-11 w-full items-center gap-3 rounded-[6px] border px-3 py-2.5 text-left text-[0.85rem] transition-colors",
                         "disabled:cursor-default",
                         !graded &&
                           (selected
-                            ? "border-primary bg-accent/70 text-accent-foreground ring-1 ring-primary/25"
-                            : "border-border bg-card hover:border-primary/40 hover:bg-accent/40"),
+                            ? "border-primary bg-accent-soft text-strong ring-1 ring-primary/35"
+                            : "border-border bg-card hover:border-primary/40 hover:bg-accent-soft"),
                         graded &&
                           (correctOption
                             ? "border-success/40 bg-success-soft text-success-ink"
@@ -244,12 +244,12 @@ export function AssignmentPanel({
                     >
                       <span
                         className={cn(
-                          "grid size-6 shrink-0 place-items-center rounded-full border text-[0.68rem] font-semibold",
+                          "grid size-6 shrink-0 place-items-center rounded-[3px] border text-[0.68rem] font-semibold",
                           !graded && selected
                             ? "border-primary/40 bg-primary text-primary-foreground"
                             : "border-border text-muted-foreground",
-                          graded && correctOption && "border-success bg-success-ink text-white",
-                          graded && selected && !correctOption && "border-danger bg-danger-ink text-white",
+                          graded && correctOption && "border-success bg-success text-primary-foreground",
+                          graded && selected && !correctOption && "border-danger bg-danger text-primary-foreground",
                         )}
                       >
                         {graded && correctOption ? (
@@ -342,8 +342,8 @@ export function AssignmentPanel({
                     <Terminal className="mt-0.5 size-4 shrink-0 text-primary" />
                     <p className="text-[0.9rem] leading-snug font-medium">{exercise.prompt}</p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[0.62rem] font-medium uppercase tracking-wide text-muted-foreground">
-                    {exercise.language}
+                  <span className="shrink-0 text-[0.62rem] font-medium tracking-wide text-muted-foreground uppercase">
+                    [ {exercise.language} ]
                   </span>
                 </div>
 

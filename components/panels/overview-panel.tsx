@@ -3,7 +3,6 @@
 import { Clock3, ExternalLink, Play } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatClock, formatLength } from "@/lib/format";
 import type { Lesson } from "@/lib/types";
 
@@ -16,92 +15,90 @@ type OverviewPanelProps = {
   };
 };
 
+/**
+ * One pane, three bands cut by hairlines: what the section claims, the
+ * vocabulary it leans on, and where to go next. The clip range sits with the
+ * claim it came from instead of a second column, so the reading measure stays
+ * whole on a laptop and nothing is left floating in a rail.
+ */
 export function OverviewPanel({ lesson, onRewatch, videoSource }: OverviewPanelProps) {
-  return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_280px]">
-      <div className="flex flex-col gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-[0.95rem]">What this section covers</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-[0.9rem] leading-relaxed text-muted-foreground">
-              {lesson.summary}
-            </p>
-          </CardContent>
-        </Card>
+  const clipStart = formatClock(lesson.start);
+  const clip = `${clipStart} – ${formatClock(lesson.end)}`;
+  const clipLength = formatLength(lesson.end - lesson.start);
+  const terms = lesson.keyTerms;
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-[0.95rem]">Key terms</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            {lesson.keyTerms.map((term) => (
-              <div key={term.term} className="flex flex-col gap-0.5 border-l-2 border-primary/25 pl-3">
-                <p className="text-[0.84rem] font-semibold text-foreground">{term.term}</p>
-                <p className="text-[0.82rem] leading-relaxed text-muted-foreground">
-                  {term.definition}
-                </p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+  return (
+    <div className="@container overflow-hidden rounded-[10px] border border-border bg-card text-card-foreground">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 pb-3 sm:px-5">
+        <h2 className="m-0 text-base leading-snug font-semibold text-strong">
+          What this section covers
+        </h2>
+        <p className="m-0 flex items-center gap-1.5 text-[0.75rem] tabular-nums text-muted-foreground">
+          <Clock3 className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            {clip} · {clipLength}
+          </span>
+        </p>
       </div>
 
-      <div className="flex flex-col gap-4">
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle className="text-[0.8rem] uppercase tracking-wide text-muted-foreground">
-              In the video
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-[0.85rem] tabular-nums">
-              <Clock3 className="size-4 text-primary" />
-              <span className="font-medium">
-                {formatClock(lesson.start)} – {formatClock(lesson.end)}
-              </span>
-            </div>
-            <p className="text-[0.78rem] text-muted-foreground">
-              {formatLength(lesson.end - lesson.start)} of the original lecture, played from
-              the timestamp above.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 w-full justify-center gap-1.5"
-              onClick={() => onRewatch(lesson.start)}
+      {lesson.summary ? (
+        <p className="m-0 max-w-[72ch] px-4 pb-4 text-[0.92rem] leading-relaxed text-foreground sm:px-5">
+          {lesson.summary}
+        </p>
+      ) : null}
+
+      {terms.length > 0 && (
+        <div className="border-t border-border px-4 py-4 sm:px-5">
+          <h3 className="m-0 text-[0.7rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+            Key terms
+          </h3>
+          <dl className="m-0 mt-3 grid gap-x-8 gap-y-4 @2xl:grid-cols-2">
+            {terms.map((term) => (
+              <div key={term.term} className="min-w-0">
+                <dt className="text-[0.9rem] leading-snug font-bold text-strong">{term.term}</dt>
+                <dd className="m-0 mt-1 text-[0.875rem] leading-relaxed text-foreground">
+                  {term.definition}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2.5 border-t border-border px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            className="h-11 gap-2 px-4 text-[0.82rem]"
+            onClick={() => onRewatch(lesson.start)}
+          >
+            <Play className="size-3.5 fill-current" aria-hidden="true" />
+            {lesson.start > 0 ? `Rewatch from ${clipStart}` : "Rewatch from the start"}
+          </Button>
+
+          {videoSource && (
+            <a
+              href={`https://www.youtube.com/watch?v=${videoSource.videoId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex min-h-11 max-w-full items-center gap-2 border border-border bg-card px-3 text-[0.78rem] text-muted-foreground transition-colors hover:border-primary hover:text-primary"
             >
-              <Play className="size-3.5 fill-primary text-primary" />
-              Rewatch from start
-            </Button>
+              <span className="truncate">
+                Source lecture ·{" "}
+                <strong className="font-semibold text-foreground group-hover:text-primary">
+                  {videoSource.channel}
+                </strong>
+              </span>
+              <ExternalLink
+                className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                aria-hidden="true"
+              />
+            </a>
+          )}
+        </div>
 
-            {videoSource && (
-              <a
-                href={`https://www.youtube.com/watch?v=${videoSource.videoId}`}
-                target="_blank"
-                rel="noreferrer"
-                className="group flex items-center justify-between gap-2 rounded-lg border border-border/80 bg-background/50 px-3 py-2 text-[0.74rem] text-muted-foreground transition-all duration-200 hover:border-border hover:bg-accent/40 hover:text-foreground"
-              >
-                <div className="flex items-center gap-2 truncate">
-                  <span className="flex size-2 rounded-full bg-red-500/80" />
-                  <span className="truncate">
-                    Source lecture · <strong className="font-medium text-foreground">{videoSource.channel}</strong>
-                  </span>
-                </div>
-                <ExternalLink className="size-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
-              </a>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card size="sm" className="bg-muted/40 ring-border/60">
-          <CardContent className="pt-4">
-            <p className="text-[0.78rem] leading-relaxed text-muted-foreground">
-              Everything on this page comes from this section only — not the full video.
-            </p>
-          </CardContent>
-        </Card>
+        <p className="m-0 text-[0.75rem] leading-relaxed text-muted-foreground">
+          Everything on this page comes from this section only — not the full video.
+        </p>
       </div>
     </div>
   );

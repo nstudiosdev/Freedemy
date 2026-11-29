@@ -99,13 +99,12 @@ export function ThemeToggle() {
   return (
     <Button
       variant="ghost"
-      size="icon-sm"
       onClick={toggle}
       // The pre-hydration attribute comes from the inline script, not the server HTML.
       suppressHydrationWarning
       aria-label={`Switch to ${next} theme`}
       title={`Switch to ${next} theme`}
-      className="text-muted-foreground hover:text-foreground"
+      className="hard-shadow size-11 rounded-full border border-strong/80 bg-background text-muted-foreground hover:border-primary hover:bg-background hover:text-primary"
     >
       <Sun className="hidden size-4 dark:block" />
       <Moon className="size-4 dark:hidden" />

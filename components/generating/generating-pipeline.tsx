@@ -12,8 +12,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { retryCourseAction } from "@/lib/actions/courses";
 import { cn } from "@/lib/utils";
@@ -79,6 +77,10 @@ export function GeneratingPipeline({ courseId }: { courseId: string }) {
   const [course, setCourse] = useState<CourseStatus | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  // Bumped after a retry so the poller restarts: a "failed" status is treated
+  // as terminal by the effect below, and the action redirects to this very
+  // URL, so nothing else would ever refresh the view.
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -133,182 +135,200 @@ export function GeneratingPipeline({ courseId }: { courseId: string }) {
       cancelled = true;
       if (timer) window.clearTimeout(timer);
     };
-  }, [courseId, router]);
+  }, [courseId, router, retryNonce]);
 
   const failed = course?.status === "failed";
   const active = course ? stepIndex(course.status) : 0;
   const value = progressFor(course);
   const ready = course?.status === "ready";
+  const written = course?.lessons ?? 0;
+  const modules = course?.modules ?? 0;
+  const headline = course?.title?.trim() ? course.title : "Building your course";
+  const openable = Boolean(course && course.lessons > 0);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
-      <div className="flex flex-col gap-4">
-        <Card>
-          <CardContent className="pt-1">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[0.68rem] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-                  {ready ? "Course ready" : failed ? "Generation stopped" : "Generating course"}
+      <div className="self-start overflow-hidden rounded-[10px] border border-border bg-card text-card-foreground">
+        {/* Identity and the number, then the same progress rule the course
+            header uses — the bar is the divider, not a widget. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 pb-3 sm:px-5">
+          <h1 className="m-0 text-base leading-snug font-semibold text-strong">{headline}</h1>
+          <span className="text-[0.8rem] font-bold tabular-nums text-strong">{value}%</span>
+        </div>
+
+        <div
+          role="progressbar"
+          aria-label="Course build progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={value}
+          aria-valuetext={`${value}%`}
+          className="h-0.5 w-full bg-border"
+        >
+          <div
+            className="h-full bg-primary transition-[width] duration-700 ease-out"
+            style={{ width: `${value}%` }}
+          />
+        </div>
+
+        <div className="px-4 py-4 sm:px-5">
+          <p className="m-0 text-[0.75rem] text-muted-foreground tabular-nums">
+            {course
+              ? `${modules} module${modules === 1 ? "" : "s"} · ${written} section${
+                  written === 1 ? "" : "s"
+                } written`
+              : "Waiting for the first update…"}
+          </p>
+
+          <ol className="m-0 mt-4 flex list-none flex-col p-0">
+            {STEPS.map((item, index) => {
+              const complete = !failed && (ready || index < active);
+              const running = !failed && index === active;
+              const stopped = Boolean(failed) && index === active;
+
+              return (
+                <li key={item.id} className="flex items-start gap-3 py-2">
+                  <span className="mt-0.5 shrink-0">
+                    {complete ? (
+                      <CheckCircle2 className="size-4 animate-pop text-primary" />
+                    ) : stopped ? (
+                      <AlertCircle className="size-4 text-destructive" />
+                    ) : running ? (
+                      <Loader2 className="size-4 animate-spin text-primary" />
+                    ) : (
+                      <Circle className="size-4 text-muted-foreground/40" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn(
+                        "m-0 text-[0.85rem] leading-tight font-medium",
+                        complete || running ? "text-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {item.label}
+                    </p>
+                    {/* The live stage belongs here, on the step that is doing
+                        the work — it used to be printed twice, once under the
+                        title and once in this row. The caret marks it as alive. */}
+                    <p className="m-0 mt-0.5 text-[0.72rem] text-muted-foreground">
+                      {complete ? (
+                        "Done"
+                      ) : running ? (
+                        <>
+                          {course?.stage ?? item.detail}
+                          <span className="term-caret" />
+                        </>
+                      ) : (
+                        item.detail
+                      )}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        {(openable || failed) && (
+          <div className="border-t border-border px-4 py-3.5 sm:px-5">
+            {failed ? (
+              <div className="flex flex-col gap-3">
+                <p className="m-0 flex items-start gap-2 text-[0.82rem] leading-relaxed text-foreground">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+                  <span>
+                    <strong className="font-bold">The build stopped.</strong>{" "}
+                    {course?.error ?? "The transcript could not be processed."}
+                  </span>
                 </p>
-                <h1 className="mt-1 text-[1.05rem] font-semibold tracking-tight">
-                  {ready || failed ? (course?.title ?? "Your course") : "Reading the video…"}
-                </h1>
-                <p className="mt-0.5 text-[0.75rem] text-muted-foreground">
-                  {course?.stage ?? "Queued"}
-                  {course && course.lessons > 0
-                    ? ` · ${course.modules} modules · ${course.lessons} sections`
-                    : ""}
-                </p>
-                {!ready && !failed && course && course.lessons > 0 && (
-                  <p className="mt-1 text-[0.72rem] text-muted-foreground">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    className="h-11 gap-2 px-4 text-[0.82rem]"
+                    disabled={retrying}
+                    onClick={() => {
+                      setRetrying(true);
+                      void retryCourseAction(courseId)
+                        .catch(() => {
+                          // The server may have run anyway — a fresh poll
+                          // shows the truth either way.
+                        })
+                        .finally(() => {
+                          setRetrying(false);
+                          setRetryNonce((nonce) => nonce + 1);
+                        });
+                    }}
+                  >
+                    {retrying ? (
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RotateCcw className="size-3.5" aria-hidden="true" />
+                    )}
+                    Try again
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-11 px-4 text-[0.82rem]"
+                    onClick={() => router.push("/#paste")}
+                  >
+                    Use a different video
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  className="h-11 gap-2 px-4 text-[0.82rem]"
+                  onClick={() => router.replace(`/course/${course?.slug ?? ""}`)}
+                >
+                  {ready ? "Open the course" : "Start reading"}
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Button>
+                {!ready && (
+                  <p className="m-0 text-[0.75rem] text-muted-foreground">
                     Finished sections are readable now — the rest arrive as they&apos;re written.
                   </p>
                 )}
               </div>
-              {course && course.lessons > 0 && (
-                <Button
-                  size="sm"
-                  className="h-8 gap-1.5"
-                  onClick={() => router.replace(`/course/${course.slug}`)}
-                >
-                  {ready ? "Open" : "Start reading"}
-                  <ArrowRight className="size-3.5" />
-                </Button>
-              )}
-            </div>
-
-            <div className="mt-4 flex items-center gap-3">
-              <Progress value={value} className="flex-1" />
-              <span className="text-[0.72rem] font-medium tabular-nums text-muted-foreground">
-                {value}%
-              </span>
-            </div>
-
-            <ol className="mt-4 flex flex-col">
-              {STEPS.map((item, index) => {
-                const complete = ready || index < active;
-                const running = !failed && index === active;
-
-                return (
-                  <li
-                    key={item.id}
-                    className={cn(
-                      "flex items-start gap-3 border-l-2 py-2.5 pl-3 transition-colors",
-                      complete
-                        ? "border-primary/30"
-                        : running
-                          ? "border-primary"
-                          : failed && index === active
-                            ? "border-destructive/50"
-                            : "border-border/70",
-                    )}
-                  >
-                    <span className="mt-0.5">
-                      {complete ? (
-                        <CheckCircle2 className="size-4 text-primary" />
-                      ) : failed && index === active ? (
-                        <AlertCircle className="size-4 text-destructive" />
-                      ) : running ? (
-                        <Loader2 className="size-4 animate-spin text-primary" />
-                      ) : (
-                        <Circle className="size-4 text-muted-foreground/40" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p
-                        className={cn(
-                          "text-[0.85rem] leading-tight font-medium",
-                          complete || running ? "text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {item.label}
-                      </p>
-                      <p className="mt-0.5 text-[0.72rem] text-muted-foreground">
-                        {complete ? "Done" : running ? course?.stage ?? item.detail : item.detail}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </CardContent>
-        </Card>
-
-        {failed && (
-          <Card className="animate-rise border-destructive/25">
-            <CardContent className="pt-1">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
-                <div className="min-w-0">
-                  <p className="text-[0.9rem] font-medium">We couldn&apos;t build this course</p>
-                  <p className="mt-1 text-[0.82rem] leading-relaxed text-muted-foreground">
-                    {course?.error ?? "The transcript could not be processed."}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      className="h-9 gap-1.5"
-                      disabled={retrying}
-                      onClick={() => {
-                        setRetrying(true);
-                        void retryCourseAction(courseId).finally(() => setRetrying(false));
-                      }}
-                    >
-                      {retrying ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <RotateCcw className="size-3.5" />
-                      )}
-                      Try again
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-9"
-                      onClick={() => router.push("/#paste")}
-                    >
-                      Use a different video
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+            )}
+          </div>
         )}
 
         {fetchError && !failed && (
-          <p className="rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-[0.8rem] text-warning-ink">
-            {fetchError}
-          </p>
+          <div className="border-t border-border px-4 py-3 sm:px-5">
+            <p className="m-0 text-[0.78rem] text-warning-ink">{fetchError}</p>
+          </div>
         )}
       </div>
 
-      <div className="hidden lg:block">
-        <div className="sticky top-20 rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-          <p className="flex items-center gap-1.5 text-[0.72rem] font-semibold text-muted-foreground">
+      {/* A sketch of the page being written. The rows follow the real section
+          count, so it fills in as the build does rather than pulsing forever. */}
+      <aside className="hidden lg:block">
+        <div className="sticky top-20 overflow-hidden rounded-[10px] border border-border bg-card">
+          <p className="m-0 border-b border-border px-4 py-3 text-[0.7rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">
             Building your course page
           </p>
-          <Skeleton className="mt-3 aspect-video w-full rounded-lg" />
-          <div className="mt-4 flex flex-col gap-2.5">
-            <Skeleton className="h-3 w-4/5" />
-            <Skeleton className="h-3 w-3/5" />
-            <Skeleton className="h-3 w-2/3" />
+          <div className="p-4" aria-hidden="true">
+            <Skeleton className="aspect-video w-full rounded-[6px]" />
+            <div className="mt-4 flex flex-col gap-2.5">
+              <Skeleton className="h-3 w-4/5" />
+              <Skeleton className="h-3 w-3/5" />
+            </div>
+            <div className="mt-4 flex flex-col gap-2">
+              {Array.from({ length: Math.max(3, Math.min(written, 9)) }).map((_, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <Skeleton className="size-4 shrink-0 rounded-full" />
+                  <Skeleton className="h-2.5 flex-1" />
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="mt-5 flex flex-col gap-2">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <Skeleton className="size-4 rounded-full" />
-                <Skeleton className="h-2.5 flex-1" />
-              </div>
-            ))}
-          </div>
-          <p className="mt-5 text-[0.7rem] leading-relaxed text-muted-foreground">
-            The model reads the transcript in windows, then writes each module. Requests are
-            paced to stay inside the account&apos;s rate limit, so a long lecture can take a
-            couple of minutes.
+          <p className="m-0 border-t border-border px-4 py-3 text-[0.7rem] leading-relaxed text-muted-foreground">
+            The model reads the transcript in windows, then writes each module. Requests are paced
+            to stay inside the account&apos;s rate limit, so a long lecture can take a couple of
+            minutes.
           </p>
         </div>
-      </div>
+      </aside>
     </div>
   );
 }

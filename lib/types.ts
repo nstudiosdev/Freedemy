@@ -1,4 +1,4 @@
-/** Shared content model. Rows from Supabase are mapped into these shapes. */
+/** Shared content model. Database rows are mapped into these shapes. */
 
 export type KeyTerm = {
   term: string;
@@ -37,7 +37,7 @@ export type Mcq = {
 };
 
 export type ShortAnswer = {
-  /** Exercise row id in Supabase; demo fixtures used for seeding have none. */
+  /** Exercise row id in the database; demo fixtures used for seeding have none. */
   id?: string;
   prompt: string;
   placeholder: string;
@@ -66,6 +66,12 @@ export type Lesson = {
   /** Absolute seconds inside the source video. */
   start: number;
   end: number;
+  /**
+   * Which video this section plays in (playlist courses: sections can carry
+   * their own video after a short video is merged into a neighbouring
+   * chapter). Falls back to the course's video when absent.
+   */
+  videoId?: string;
   summary: string;
   keyTerms: KeyTerm[];
   notes: NoteBlock[];
@@ -81,6 +87,12 @@ export type Chapter = {
   id: string;
   title: string;
   lessons: Lesson[];
+  /**
+   * Every section of this chapter has been generated: its lessons tile the
+   * chapter's slice of the video. Set for generated courses so the sidebar
+   * can show which chapters a running build has finished writing.
+   */
+  written?: boolean;
 };
 
 export type Course = {
@@ -100,6 +112,8 @@ export type Course = {
   error?: string | null;
   language?: string;
   durationSeconds?: number;
+  /** Per-course rigorous study mode: sequential section/chapter locks. */
+  rigorous?: boolean;
 };
 
 export type GradedLesson = {
@@ -109,6 +123,16 @@ export type GradedLesson = {
 };
 
 export type GradeMap = Record<string, GradedLesson>;
+
+/** Best chapter-exam run for one chapter (rigorous study mode). */
+export type ChapterQuizProgress = {
+  bestScore: number;
+  attempts: number;
+  passed: boolean;
+};
+
+/** chapter id -> exam progress. */
+export type QuizProgressMap = Record<string, ChapterQuizProgress>;
 
 export type ExerciseError = {
   severity: "error" | "warning" | "tip";

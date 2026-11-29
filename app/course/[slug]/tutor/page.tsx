@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { Brand } from "@/components/brand";
-import { SignOutButton } from "@/components/sign-out-button";
+import { BackLink } from "@/components/back-button";
+import { HeaderLink } from "@/components/header-link";
+import { SiteHeader } from "@/components/site-header";
 import { TutorChat } from "@/components/tutor/tutor-chat";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { requireUser } from "@/lib/auth";
 import { getCourseBundle } from "@/lib/db/courses";
 import { courseLessons } from "@/lib/course";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { userDb } from "@/lib/storage/server";
 import type { TutorMessage } from "@/lib/actions/types";
 
 export const metadata: Metadata = { title: "Assignment tutor" };
@@ -23,9 +23,9 @@ export default async function TutorPage({
   const { slug } = await params;
   const query = await searchParams;
   const user = await requireUser(`/course/${slug}/tutor`);
-  const supabase = await createSupabaseServerClient();
+  const db = await userDb();
 
-  const bundle = await getCourseBundle(supabase, user.id, slug);
+  const bundle = await getCourseBundle(db, user.id, slug);
   if (!bundle) notFound();
 
   const lessons = courseLessons(bundle.course);
@@ -40,7 +40,7 @@ export default async function TutorPage({
 
   // Newest 60, reversed below: a long session must show its latest turns,
   // not the first 60 it ever had.
-  const { data } = await supabase
+  const { data } = await db
     .from("tutor_messages")
     .select("id,role,content,at_seconds,created_at")
     .eq("user_id", user.id)
@@ -67,22 +67,29 @@ export default async function TutorPage({
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-8">
-          <Brand className="min-w-0 shrink-0" />
-          <div className="flex items-center gap-2">
-            <SignOutButton className="h-8 px-2.5 text-[0.8rem]" />
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <SiteHeader
+        user={user}
+        nav={<HeaderLink href="/dashboard">My courses</HeaderLink>}
+      />
 
       <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-8">
+        {/* The section's identity belongs to the page, not to a sidebar that
+            disappears below 1024px — the title and the way back were both
+            invisible on a phone. */}
+        <div className="mb-6 flex flex-col gap-4">
+          <BackLink href={`/course/${slug}#lesson-${lesson.id}`}>
+            Back to the section
+          </BackLink>
+
+          <div>
+            <h1 className="text-[1.35rem] font-semibold tracking-tight">{lesson.title}</h1>
+            <p className="mt-1 text-[0.8rem] text-muted-foreground">{bundle.course.title}</p>
+          </div>
+        </div>
+
         <TutorChat
           courseSlug={slug}
-          courseTitle={bundle.course.title}
           lessonId={lesson.id}
-          lessonTitle={lesson.title}
           lessonSummary={lesson.summary}
           keyTerms={lesson.keyTerms}
           initialMessages={messages}

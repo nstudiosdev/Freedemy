@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowUp, Loader2, Play, Sparkles } from "lucide-react";
+import { ArrowUp, Loader2, Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -15,21 +15,15 @@ import { formatClock } from "@/lib/format";
 import type { KeyTerm } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-
-
 export function TutorChat({
   courseSlug,
-  courseTitle,
   lessonId,
-  lessonTitle,
   lessonSummary,
   keyTerms,
   initialMessages,
 }: {
   courseSlug: string;
-  courseTitle: string;
   lessonId: string;
-  lessonTitle: string;
   lessonSummary: string;
   keyTerms: KeyTerm[];
   initialMessages: TutorMessage[];
@@ -82,129 +76,126 @@ export function TutorChat({
 
   return (
     <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <aside className="hidden flex-col gap-3 lg:flex">
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 gap-2 self-start rounded-lg border-border bg-card px-3 text-xs font-semibold text-foreground shadow-xs transition-all hover:border-primary/50 hover:bg-accent/40 hover:text-primary"
-          render={<Link href={`/course/${courseSlug}#lesson-${lessonId}`} />}
-          nativeButton={false}
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>Back to the section</span>
-        </Button>
-
-        <div className="rounded-xl border border-border bg-card p-4">
-          <p className="flex items-center gap-1.5 text-[0.66rem] font-semibold tracking-[0.12em] text-primary uppercase">
-            <Sparkles className="size-3" />
-            Assignment tutor
-          </p>
-          <h1 className="mt-1.5 text-[0.95rem] font-semibold leading-snug">{lessonTitle}</h1>
-          <p className="mt-1 text-[0.72rem] text-muted-foreground">{courseTitle}</p>
-
-          <p className="mt-3 text-[0.8rem] leading-relaxed text-foreground/75">{lessonSummary}</p>
-        </div>
-
-        {keyTerms.length > 0 && (
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-[0.7rem] font-semibold text-muted-foreground uppercase">Key terms</p>
-            <dl className="mt-2 flex flex-col gap-2.5">
-              {keyTerms.slice(0, 6).map((term) => (
-                <div key={term.term}>
-                  <dt className="text-[0.78rem] font-medium">{term.term}</dt>
-                  <dd className="mt-0.5 text-[0.74rem] leading-relaxed text-muted-foreground">
-                    {term.definition}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+      {/* What the tutor can see. One panel, two bands — the same grammar as the
+          course tabs — instead of two floating cards. */}
+      <aside className="flex flex-col gap-3">
+        <div className="overflow-hidden rounded-[10px] border border-border bg-card text-card-foreground">
+          <div className="border-b border-border px-4 py-3">
+            <h2 className="m-0 text-[0.7rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+              This section
+            </h2>
           </div>
-        )}
+          <p className="m-0 px-4 py-3.5 text-[0.85rem] leading-relaxed text-foreground">
+            {lessonSummary}
+          </p>
+
+          {keyTerms.length > 0 && (
+            <div className="border-t border-border px-4 py-3.5">
+              <h3 className="m-0 text-[0.7rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+                Key terms
+              </h3>
+              <dl className="m-0 mt-3 flex flex-col gap-3">
+                {keyTerms.slice(0, 6).map((term) => (
+                  <div key={term.term}>
+                    <dt className="text-[0.85rem] leading-snug font-bold text-strong">
+                      {term.term}
+                    </dt>
+                    <dd className="m-0 mt-0.5 text-[0.8rem] leading-relaxed text-muted-foreground">
+                      {term.definition}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+        </div>
       </aside>
 
-      <div className="flex min-h-[520px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <div>
-            <p className="text-[0.85rem] font-semibold">Ask about this assignment</p>
-            <p className="text-[0.72rem] text-muted-foreground">
+      <div className="flex h-[min(68vh,620px)] min-h-[420px] flex-col overflow-hidden rounded-[10px] border border-border bg-card">
+        <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
+          <div className="min-w-0">
+            <p className="m-0 text-[0.85rem] font-semibold text-strong">
+              Ask about this assignment
+            </p>
+            <p className="m-0 text-[0.72rem] text-muted-foreground">
               Answers are grounded in this section&apos;s notes and exercises
             </p>
           </div>
-          <span className="hidden shrink-0 rounded-full bg-accent px-2.5 py-1 text-[0.65rem] font-medium text-accent-foreground sm:block">
-            Section only
-          </span>
         </div>
 
-        <ScrollArea className="h-[calc(100vh-20rem)] min-h-[380px]">
-          <div className="flex flex-col gap-3 px-4 py-4">
-            {messages.length === 0 && (
-              <div className="rounded-xl border border-dashed border-border bg-muted/40 p-4 text-[0.82rem] leading-relaxed text-muted-foreground">
-                I&apos;ve read this section&apos;s notes, quiz and coding tasks. Ask me to explain a
-                concept, debug your approach, or quiz you before you submit.
-              </div>
-            )}
-
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                className={cn("flex", message.role === "user" ? "justify-end" : "justify-start")}
-              >
-                <div
-                  className={cn(
-                    "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[0.85rem] leading-relaxed",
-                    message.role === "user"
-                      ? "rounded-br-sm bg-primary whitespace-pre-line text-primary-foreground"
-                      : "rounded-bl-sm bg-muted text-foreground/90",
-                  )}
+        {/* No conversation yet: the whole pane is the invitation, rather than a
+            note pinned to the top of an empty scroll box. */}
+        {messages.length === 0 ? (
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 py-8 text-center">
+            <p className="m-0 max-w-[46ch] text-[0.85rem] leading-relaxed text-muted-foreground">
+              I&apos;ve read this section&apos;s notes, quiz and coding tasks. Ask me to explain a
+              concept, debug your approach, or quiz you before you submit.
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => send(suggestion)}
+                  className="min-h-9 rounded-[4px] border border-border bg-background px-3 py-1.5 text-[0.72rem] text-muted-foreground transition-colors hover:border-primary hover:text-primary"
                 >
-                  {message.role === "assistant" ? (
-                    <Markdown content={message.content} />
-                  ) : (
-                    message.content
-                  )}
-
-                  {message.role === "assistant" && message.at !== null && message.at !== undefined && (
-                    <Link
-                      href={`/course/${courseSlug}#lesson-${lessonId}`}
-                      className="mt-2 flex w-fit items-center gap-1 rounded-full bg-background/80 px-2 py-1 text-[0.68rem] font-medium text-primary ring-1 ring-primary/15 transition-colors hover:bg-background"
-                    >
-                      <Play className="size-2.5 fill-current" />
-                      {formatClock(message.at)}
-                    </Link>
-                  )}
-                </div>
-              </div>
-            ))}
-
-            {pending && (
-              <div className="flex justify-start">
-                <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-sm bg-muted px-3.5 py-3">
-                  <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-                  <span className="text-[0.72rem] text-muted-foreground">Thinking…</span>
-                </div>
-              </div>
-            )}
-
-            <div ref={endRef} />
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
-        </ScrollArea>
+        ) : (
+          <ScrollArea className="h-full min-h-0 flex-1">
+            <div className="flex flex-col gap-3 px-4 py-4">
+              {messages.map((message) => (
+                <div
+                  key={message.id}
+                  className={cn("flex", message.role === "user" ? "justify-end" : "justify-start")}
+                >
+                  <div
+                    className={cn(
+                      "max-w-[85%] rounded-[10px] px-3.5 py-2.5 text-[0.85rem] leading-relaxed",
+                      message.role === "user"
+                        ? "rounded-br-sm bg-primary whitespace-pre-line text-primary-foreground"
+                        : "rounded-bl-sm bg-muted text-foreground/90",
+                    )}
+                  >
+                    {message.role === "assistant" ? (
+                      <Markdown content={message.content} />
+                    ) : (
+                      message.content
+                    )}
 
-        {messages.length === 0 && (
-          <div className="flex flex-wrap gap-1.5 border-t border-border px-4 py-3">
-            {suggestions.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => send(suggestion)}
-                className="rounded-full border border-border bg-background px-2.5 py-1 text-[0.72rem] text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
+                    {message.role === "assistant" &&
+                      message.at !== null &&
+                      message.at !== undefined && (
+                        <Link
+                          href={`/course/${courseSlug}#lesson-${lessonId}`}
+                          className="mt-2 flex w-fit items-center gap-1 rounded-[4px] border border-primary/30 px-2 py-0.5 text-[0.68rem] font-bold text-primary transition-colors hover:border-primary hover:bg-primary/10"
+                        >
+                          <Play className="size-2.5 fill-current" aria-hidden="true" />
+                          {formatClock(message.at)}
+                        </Link>
+                      )}
+                  </div>
+                </div>
+              ))}
+
+              {pending && (
+                <div className="flex justify-start">
+                  <div className="flex items-center gap-1.5 rounded-[10px] rounded-bl-[2px] bg-muted px-3.5 py-3">
+                    <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                    <span className="text-[0.72rem] text-muted-foreground">Thinking…</span>
+                  </div>
+                </div>
+              )}
+
+              <div ref={endRef} />
+            </div>
+          </ScrollArea>
         )}
 
-        <div className="flex items-end gap-2 border-t border-border p-3">
+        <div className="flex shrink-0 items-end gap-2 border-t border-border p-3">
           <Textarea
             value={input}
             onChange={(event) => setInput(event.target.value)}
