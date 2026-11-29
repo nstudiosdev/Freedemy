@@ -243,7 +243,6 @@ schema.sqlite.sql            Tables + indexes, applied automatically at first ru
 app/
   page.tsx                   Landing page and the link form (for visitors too; Generate sends them to sign in)
   login/ signup/ recover/    Account picker + password, sign-up, security-question recovery
-  setup/                     "Finish the setup" checklist (only if something is missing)
   dashboard/                 The student's courses, statuses and progress
   generating/                Live generation screen
   course/[slug]/             Course workspace (player, notes, assignment, tutor tab)
@@ -255,7 +254,7 @@ lib/
   auth.ts + auth/            Session lookup, scrypt hashing, HMAC cookie, lockout
   settings.ts                Settings view model (key never leaves the server)
   updates.ts                Silent daily yt-dlp self-update (boot hook)
-  actions/                   Server Actions: auth, courses, grading, tutor, settings
+  actions/                   Server Actions: auth, courses, grading, chapter exams, projects, tutor, settings
   ai/provider.ts             The six-provider config table + env resolution
   ai/user-provider.ts        Per-account provider/key resolution over the env
   ai/transcript.ts           YouTube metadata + captions
@@ -266,7 +265,12 @@ lib/
   ai/tutor-session.ts        Tutor thread window and rolling summary compaction
   db/                        Row mapping, dashboard queries, demo seeding
 components/
-  settings-button.tsx        The Settings popup: provider, key, model, endpoint
+  site-header.tsx            Header: destinations | theme + account
+  account-menu.tsx           Account popover: name, settings, sign out
+  chapter-exam.tsx           The chapter-end exam window
+  back-button.tsx            The one back control (44px outline block)
+  panels/                    Overview, notes and assignment panes
+  tutor/                     The tutor CTA and the full chat panel
 ```
 
 ## Operational notes
@@ -297,19 +301,6 @@ npm run typecheck # generate route types, then TypeScript check
 npm run check     # lint + typecheck
 ```
 
-## Repository layout
-
-| Path | What lives there |
-| --- | --- |
-| `app/` | Routes: landing, dashboard, course workspace, tutor, final project, chapter exam (inside the workspace), auth pages, the status API and `robots.txt`. |
-| `components/` | The interface: panels, player, editor, tutor chat, account menu, generating screen. |
-| `lib/ai/` | Transcript reading, the provider adapters, prompts, the rate limiter and the generation pipeline. |
-| `lib/storage/` | The Supabase-shaped query builder over SQLite. Every user client is scoped by `user_id` in the query layer, replacing row-level security. |
-| `lib/actions/` | Server actions: auth, courses, assignments, chapter exams, projects, the tutor and settings. |
-| `schema.sqlite.sql` | The database schema, applied automatically on first run. |
-| `setup.mjs` | One-file installer: Node check, `npm install`, `.env.local`, `yt-dlp`. |
-| `docs/course-pipeline.md` | How a lecture becomes modules, sections and assessments. |
-
 ## Deploy
 
 Freedemy is a long-running Node process with a SQLite file on disk — not a
@@ -319,10 +310,12 @@ serverless app. To put it on a server:
 2. A **persistent** directory for `data/` (the database and session secret).
 3. `npm ci && npm run build && npm start`, behind an HTTPS reverse proxy.
 
-The session cookie is marked `Secure` automatically when the proxy sends
-`X-Forwarded-Proto: https`. A VPS, a home server, or a platform with a mounted
-volume all work. Vercel's serverless filesystem is ephemeral, so it is not a
-fit unless the storage layer is moved to a hosted database.
+Set `NEXT_PUBLIC_SITE_URL` to the public origin (for example
+`https://freedemy.example`) so the Open Graph and Twitter share images resolve
+absolutely. The session cookie is marked `Secure` automatically when the proxy
+sends `X-Forwarded-Proto: https`. A VPS, a home server, or a platform with a
+mounted volume all work. Vercel's serverless filesystem is ephemeral, so it is
+not a fit unless the storage layer is moved to a hosted database.
 
 **Security notes**
 
