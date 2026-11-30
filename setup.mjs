@@ -3,7 +3,7 @@
  * Freedemy setup — the single file you run after cloning (or unzipping a
  * GitHub release):
  *
- *     git clone https://github.com/nashwanhasan06/freedemy.git
+ *     git clone https://github.com/nstudiosdev/Freedemy.git
  *     cd freedemy
  *     node setup.mjs
  *     npm run dev

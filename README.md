@@ -1,12 +1,22 @@
+<div align="center">
+
 # Freedemy
 
-Turn a YouTube coding or computer-science lecture into a course you can actually pass.
+**Turn any YouTube coding or computer-science lecture into an interactive course you can actually finish.**
 
-Paste a link. Freedemy reads the video's captions and description, splits the lecture into
-modules and sections, writes notes and key terms, and builds a graded assignment per section —
-multiple choice, a short answer, and real coding tasks. A tutor for each assignment lives on its
-own chat page, answers only from that section, and points back to the moment in the video. Every
-attempt, mark and conversation is stored per student.
+[![Next.js](https://img.shields.io/badge/Next.js-16.4-black?style=flat&logo=next.js)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19-blue?style=flat&logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-38bdf8?style=flat&logo=tailwindcss)](https://tailwindcss.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-embedded-003B57?style=flat&logo=sqlite)](https://www.sqlite.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/nstudiosdev/Freedemy/pulls)
+
+</div>
+
+Paste any YouTube coding link. Freedemy extracts the lecture captions, divides the video into structured modules and lessons, generates study notes with Mermaid diagrams, and writes interactive assessments per section (multiple choice, short answer, and practical coding exercises).
+
+A dedicated AI tutor is grounded in each section's material and timecodes answers directly to the video timeline. All progress, grades, and sessions run locally on your machine.
 
 ![The Freedemy landing page](docs/screenshots/landing.png)
 
@@ -45,12 +55,12 @@ is nothing to sign up for besides the AI vendor you choose.
 ### 1. Get the code
 
 ```bash
-git clone https://github.com/nashwanhasan06/freedemy.git
+git clone https://github.com/nstudiosdev/Freedemy.git
 cd freedemy
 ```
 
 No git? Download the latest release zip from
-<https://github.com/nashwanhasan06/freedemy/releases> and extract it — every
+<https://github.com/nstudiosdev/Freedemy/releases> and extract it — every
 command below works the same.
 
 ### 2. Run the setup file
@@ -329,6 +339,5 @@ not a fit unless the storage layer is moved to a hosted database.
 
 ## License
 
-No license has been chosen yet. Until one is added, the code is all rights
-reserved.
+This project is open-source software licensed under the [MIT License](LICENSE).
 
