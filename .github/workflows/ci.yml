@@ -13,16 +13,19 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      # The build must not touch a real database or use a real signing secret.
-      FREEDEMY_DB_PATH: ${{ runner.temp }}/freedemy-ci.db
-      FREEDEMY_SESSION_SECRET: ci-only-session-secret-not-used-in-production
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      - name: Set CI environment
+        run: |
+          echo "FREEDEMY_DB_PATH=${{ runner.temp }}/freedemy-ci.db" >> $GITHUB_ENV
+          echo "FREEDEMY_SESSION_SECRET=ci-only-session-secret-not-used-in-production" >> $GITHUB_ENV
+
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
