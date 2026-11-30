@@ -18,7 +18,9 @@ Paste any YouTube coding link. Freedemy extracts the lecture captions, divides t
 
 A dedicated AI tutor is grounded in each section's material and timecodes answers directly to the video timeline. All progress, grades, and sessions run locally on your machine.
 
-![Freedemy Banner](docs/banner.png)
+<p align="center">
+  <img src="docs/banner.png" alt="Freedemy" width="100%" />
+</p>
 
 ## What is real (and what used to be fake)
 
