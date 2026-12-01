@@ -103,7 +103,11 @@ function sessionSecret(): Buffer {
       // cache their own random secret, one file would win, and every session
       // signed by the loser would fail verification (an redirect loop).
       writeFileSync(file, secret.toString("base64"), { mode: 0o600, flag: "wx" });
-      cachedSecret = secret;
+      // Cache exactly what the read path above would cache: the base64 text
+      // bytes, not the raw 32-byte Buffer. The two paths must agree or the
+      // process that created the file signs with one key while every other
+      // process verifies with another — an endless login redirect loop.
+      cachedSecret = Buffer.from(secret.toString("base64"), "utf8");
     } catch {
       // Another process won the race — adopt the secret it wrote.
       cachedSecret = Buffer.from(readFileSync(file, "utf8").trim(), "utf8");
