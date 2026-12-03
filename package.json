@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Turn a YouTube coding lecture into a course with notes, graded exercises, a chapter exam, a tutor and a final project — running on your own machine.",
-  "license": "GPL-3.0-only",
+  "license": "CC-BY-NC-4.0",
   "engines": {
     "node": ">=20.9"
   },
